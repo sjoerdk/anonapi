@@ -2,7 +2,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from click.testing import CliRunner
-from pytest import fixture
+from pytest import fixture, mark
 
 
 from anonapi.cli import entrypoint
@@ -151,6 +151,37 @@ def test_cli_map_init(mock_main_runner, tmpdir):
         mock_main_runner.get_context().settings.active_mapping_file
         == mapping_path
     )
+
+
+@mark.parametrize("answer", ["n\n", "\n"])
+def test_cli_map_init_decline_overwrite(mock_main_runner, answer):
+    context = mock_main_runner.get_context()
+    mapping_path = context.current_dir / DEFAULT_MAPPING_NAME
+    mapping_path.write_bytes(b"my edits\n")
+    active_path = context.current_dir / "other.csv"
+    context.settings.active_mapping_file = active_path
+
+    result = mock_main_runner.invoke(
+        entrypoint.cli, "map init", input=answer, catch_exceptions=False
+    )
+
+    assert result.exit_code == 0
+    assert mapping_path.read_bytes() == b"my edits\n"
+    assert context.settings.active_mapping_file == active_path
+
+
+def test_cli_map_init_confirm_overwrite(mock_main_runner):
+    context = mock_main_runner.get_context()
+    mapping_path = context.current_dir / DEFAULT_MAPPING_NAME
+    mapping_path.write_bytes(b"my edits\n")
+
+    result = mock_main_runner.invoke(
+        entrypoint.cli, "map init", input="y\n", catch_exceptions=False
+    )
+
+    assert result.exit_code == 0
+    MappingFile(mapping_path).load_mapping()
+    assert context.settings.active_mapping_file == mapping_path
 
 
 def test_cli_map_info(mock_main_runner_with_mapping):
