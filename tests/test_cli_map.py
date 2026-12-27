@@ -472,3 +472,29 @@ def test_cli_map_add_accession_numbers_file(runner_with_mapping):
         ParameterSet(mapping.rows[-1]).as_dict()["pseudo_name"].value
         == "study3"
     )
+
+
+def test_cli_map_skips_missing_input_folders(runner_with_mapping, monkeypatch):
+    """Missing directories in a CSV should not prevent later rows being added."""
+    context = runner_with_mapping.mock_context
+    monkeypatch.chdir(context.current_dir)
+    before = len(context.get_current_mapping().grid)
+    Path("existing").mkdir()
+    Path("existing/example.dcm").touch()
+    Path("folders.csv").write_text(
+        "folder,pseudoID\nmissing,first\nexisting,second\n"
+    )
+
+    result = runner_with_mapping.invoke(
+        add_study_folders,
+        args=["--no-check-dicom", "-f", "folders.csv"],
+        catch_exceptions=False,
+    )
+
+    assert result.exit_code == 0
+    assert "Skipping" in result.output
+    assert "missing" in result.output
+    assert "Done. Added ['existing']" in result.output
+    assert len(context.get_current_mapping().grid) == before + 1
+    assert Path("existing/fileselection.txt").is_file()
+    assert not Path("missing").exists()
