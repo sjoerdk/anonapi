@@ -293,7 +293,11 @@ def add_study_folders(
 
     mapping_file = context.get_current_mapping_file()
     mapping = mapping_file.get_mapping()
+    added_paths = []
     for path, params in input_rows.items():
+        if not Path(path).absolute().is_dir():
+            logger.warning(f"Skipping '{path}': folder not found")
+            continue
         logger.info(f"Adding '{path}' to mapping")
         fileselection = find_dicom_files(
             Path(path), cwd=context.current_dir, check_dicom=check_dicom
@@ -305,12 +309,11 @@ def add_study_folders(
 
         # save each time so we don't loose all when an error occurs
         mapping_file.save_mapping(mapping)
+        added_paths.append(str(path))
         logger.info(
             ""
         )  # extra newline makes separate folder adding more readable
-    logger.info(
-        f"Done. Added '{[str(x) for x in input_rows.keys()]}' to mapping"
-    )
+    logger.info(f"Done. Added {added_paths} to mapping")
 
 
 @click.command()
