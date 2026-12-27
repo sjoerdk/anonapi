@@ -154,8 +154,11 @@ def get_initial_options(settings: AnonClientSettings) -> List[Parameter]:
 def init(context: MapCommandContext):
     """Save a default mapping in a default location in the current folder"""
     mapping_file_path = Path(context.current_dir) / DEFAULT_MAPPING_NAME
-    if mapping_file_path.exists():
-        click.confirm("Mapping file already exists. Overwrite?")
+    if mapping_file_path.exists() and not click.confirm(
+        "Mapping file already exists. Overwrite?"
+    ):
+        logger.info("Cancelled")
+        return
 
     mapping_file = MappingFile(mapping_file_path)
     mapping_file.save_mapping(create_example_mapping(context))
