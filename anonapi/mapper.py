@@ -316,6 +316,20 @@ def sniff_dialect_safe(
         return default
 
 
+def _normalize_grid_headers(headers: List[str]) -> List[str]:
+    """Match known names and legacy aliases, keeping unknown names for errors."""
+    fields = {
+        name.lower(): name
+        for param_type in ALL_PARAMETERS
+        for name in param_type.field_names()
+    }
+    normalized = [fields.get(key.lower(), key) for key in headers]
+    # DictReader would silently discard a value if two headers now coincide.
+    if len(set(normalized)) < len(set(headers)):
+        raise MappingLoadError(f"Conflicting column headers: {headers}")
+    return normalized
+
+
 class JobParameterGrid:
     """A persistable 2D grid of job rows. Each row belongs to one job"""
 
@@ -389,6 +403,8 @@ class JobParameterGrid:
         lines = f.readlines()
         dialect = sniff_dialect_safe(lines)
         reader = csv.DictReader(lines, dialect=dialect)
+        if reader.fieldnames:
+            reader.fieldnames = _normalize_grid_headers(reader.fieldnames)
         parameters = []
         try:
             for row in reader:

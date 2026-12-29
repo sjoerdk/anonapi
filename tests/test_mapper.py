@@ -98,6 +98,35 @@ def test_job_parameter_grid_load_colon():
     assert len(grid.rows) == 4
 
 
+@pytest.mark.parametrize("delimiter", [",", ";"])
+def test_mapping_case_insensitive_headers(delimiter):
+    """Match mixed-case headers and legacy aliases without changing values."""
+    content = (
+        "## Description ##\n## Options ##\n## Mapping ##\n"
+        "Source,Patient_Name,PATIENT_ID\n"
+        "folder:/Data/MixedCase,MixedCaseName,Id-001\n"
+    )
+    mapping = Mapping.load(StringIO(content.replace(",", delimiter)))
+
+    assert [str(param) for param in mapping.rows[0]] == [
+        "source,folder:/Data/MixedCase",
+        "pseudo_name,MixedCaseName",
+        "pseudo_id,Id-001",
+    ]
+
+
+def test_job_parameter_grid_load_unknown_header_keeps_case():
+    content = "Source,UnknownHeader\nfolder:/Data/X,some value\n"
+    with pytest.raises(MappingLoadError, match="key=UnknownHeader"):
+        JobParameterGrid.load(StringIO(content))
+
+
+def test_job_parameter_grid_rejects_conflicting_headers():
+    content = "Source,source\nfolder:/Data/X,folder:/Data/Y\n"
+    with pytest.raises(MappingLoadError, match="Conflicting column headers"):
+        JobParameterGrid.load(StringIO(content))
+
+
 def test_mapping_load_save():
     """Load file with CSV part and general part"""
     mapping_file = (
